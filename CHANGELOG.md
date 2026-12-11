@@ -1,0 +1,14 @@
+# Changelog
+
+## [0.1.0] - 2026-12-11
+
+First public release of eleven extensions from a daily-driven Pi configuration: pi-quota-guard,
+pi-context-policy, pi-extension-updates, pi-process-safety, pi-prompt-stability, pi-local-thinking,
+pi-required-tools, pi-chrome-policy, pi-clipboard-route, pi-kitty-inspector and pi-harness-logging.
+
+### Highlights
+- Transcript cards: the extension update report and every quota notice are custom entries that scroll with
+  the chat, compact by default with details behind ctrl+o, and never enter the model context.
+- Quota reset cards claim a reset only after a fresh provider reading; unconfirmed resets say why.
+- Context caps are per session; a session keeps its own `/context-cap` choice across resume.
+- Quota times follow `PI_QUOTA_TIMEZONE` or the system zone.

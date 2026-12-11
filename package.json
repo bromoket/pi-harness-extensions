@@ -1,0 +1,72 @@
+{
+  "name": "pi-harness-extensions",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Extensions for the Pi coding agent: live subscription quota, context caps, extension update reports, process safety, prompt-cache stability and more",
+  "type": "module",
+  "license": "MIT",
+  "author": "bromoket (https://github.com/bromoket)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bromoket/pi-harness-extensions.git"
+  },
+  "homepage": "https://github.com/bromoket/pi-harness-extensions#readme",
+  "bugs": {
+    "url": "https://github.com/bromoket/pi-harness-extensions/issues"
+  },
+  "keywords": [
+    "pi-package",
+    "pi",
+    "pi-extension",
+    "pi-coding-agent",
+    "quota",
+    "context",
+    "claude",
+    "chatgpt"
+  ],
+  "files": [
+    "extensions/**/*.ts",
+    "!extensions/**/*.test.ts",
+    "extensions/**/*.json",
+    "extensions/**/*.md",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "pi": {
+    "extensions": [
+      "./extensions/pi-chrome-policy/index.ts",
+      "./extensions/pi-clipboard-route/index.ts",
+      "./extensions/pi-context-policy/index.ts",
+      "./extensions/pi-extension-updates/index.ts",
+      "./extensions/pi-harness-logging/index.ts",
+      "./extensions/pi-kitty-inspector/index.ts",
+      "./extensions/pi-local-thinking/index.ts",
+      "./extensions/pi-process-safety/index.ts",
+      "./extensions/pi-prompt-stability/index.ts",
+      "./extensions/pi-quota-guard/index.ts",
+      "./extensions/pi-required-tools/index.ts"
+    ]
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*",
+    "@earendil-works/pi-tui": "*",
+    "@earendil-works/pi-ai": "*"
+  },
+  "engines": {
+    "bun": ">=1.3"
+  },
+  "scripts": {
+    "link-host": "bun scripts/link-host.ts",
+    "pretypecheck": "bun run link-host",
+    "pretest": "bun run link-host",
+    "typecheck": "tsc --project tsconfig.json",
+    "test": "bun test",
+    "check": "bun run typecheck && bun run test"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.4",
+    "@types/node": "^26.6.5",
+    "typescript": "^7.0.2"
+  }
+}

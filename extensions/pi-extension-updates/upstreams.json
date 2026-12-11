@@ -1,0 +1,18 @@
+{
+  "bromoket/pi-claude-bridge": {
+    "upstream": "elidickinson/pi-claude-bridge"
+  },
+  "bromoket/pi-computer-use": {
+    "upstream": "injaneity/pi-computer-use"
+  },
+  "bromoket/pi-atelier": {
+    "upstream": "michaelmjhhhh/pi-atelier"
+  },
+  "bromoket/pi-image-tools": {
+    "upstream": "MasuRii/pi-image-tools",
+    "base": "b8977bbb4f416fd63db7c7c602db6dfe7b17f62c"
+  },
+  "dimk90/pi-context-view": {
+    "branch": "master"
+  }
+}

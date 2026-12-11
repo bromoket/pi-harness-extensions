@@ -1,0 +1,2 @@
+[test]
+preload = ["./extensions/test-setup.ts"]
