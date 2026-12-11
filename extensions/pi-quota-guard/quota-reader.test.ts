@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { s_credentials, s_quota } from "./providers.ts";
-import { createQuotaReader as createReader } from "./quota-reader.ts";
+import { createQuotaReader as createReader, processStart } from "./quota-reader.ts";
 // This suite exercises the explicitly opted-in compatibility endpoint adapter. Native default has
 // separate no-network tests; keep every auth/cooldown/concurrency assertion intact here.
 const createQuotaReader = (options: Parameters<typeof createReader>[0]) => createReader({ ...options, env: { ...options.env, PI_QUOTA_CLAUDE_SOURCE: "compat" } });
@@ -259,4 +259,12 @@ test("failed HTTP refresh keeps successful window timestamps, not the new attemp
         fetchImpl: (async () => ++calls === 1 ? good() : new Response("{}", { status: 429 })) as unknown as typeof fetch });
     await r.read("claude"); clock += 400000; const q = await r.read("claude");
     expect(q.fetchedAt).toBe(NOW); expect(q.attemptedAt).toBe(clock); expect(q.windows[0]?.observedAt).toBe(NOW); expect(q.unavailable).toBeDefined();
+});
+
+test("process start times identify the owner on every platform and miss for unknown PIDs", () => {
+    const own = processStart(process.pid);
+    expect(own).toBeDefined();
+    expect(processStart(process.pid)).toBe(own);
+    expect(processStart(999_999_999)).toBeUndefined();
+    expect(processStart(-1)).toBeUndefined();
 });

@@ -20,7 +20,8 @@ test("default-on logger emits structured metadata to existing agent root, never 
     expect(rows).toHaveLength(2);
     expect(rows[0]).toMatchObject({ version: 1, at: "2026-11-03T04:26:40.000Z", level: "debug", component: "quota-reader", event: "fetch.start", pid: process.pid, sessionId: "session-one", fields: { operationId: "read-1", provider: "claude", attempt: 2 } });
     expect(rows[1].sessionId).toBe("session-two");
-    expect(statSync(join(dir, "logs", files(dir)[0]!)).mode & 0o777).toBe(0o600);
+    // POSIX permissions only; Windows reports 0o666 for every writable file.
+    if (process.platform !== "win32") expect(statSync(join(dir, "logs", files(dir)[0]!)).mode & 0o777).toBe(0o600);
 });
 
 test("debug off drops debug but keeps failures and changes dynamically", () => {

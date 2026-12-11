@@ -1,4 +1,5 @@
 import { realpathSync } from "node:fs";
+import { isAbsolute, relative } from "node:path";
 import { getAgentDir, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 /**
@@ -27,8 +28,9 @@ interface PromptOptions {
 
 /** The resolved target of `path` when it lies inside `agentDir`; otherwise `path` unchanged. */
 export function stablePath(path: string, agentDir: string, realpath: Realpath = realpathSync): string {
-    const root = agentDir.endsWith("/") ? agentDir : `${agentDir}/`;
-    if (!path.startsWith(root)) return path;
+    // Strictly inside the agent dir, with the platform's separators (Windows paths use backslashes).
+    const inside = relative(agentDir, path);
+    if (!inside || inside.startsWith("..") || isAbsolute(inside)) return path;
     try {
         return realpath(path);
     } catch {

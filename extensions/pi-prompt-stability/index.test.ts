@@ -1,12 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { stablePath, stabilizePromptPaths } from "./index.ts";
 
 /** A real agent dir plus two launch dirs that symlink into it, like pi-profile-switch instances. */
 function layout() {
-    const root = mkdtempSync(join(tmpdir(), "prompt-stability-"));
+    // Canonical root: macOS temp dirs live under /var, a symlink to /private/var.
+    const root = realpathSync(mkdtempSync(join(tmpdir(), "prompt-stability-")));
     const real = join(root, "agent");
     mkdirSync(join(real, "npm", "node_modules", "pi-lens", "skills", "ast"), { recursive: true });
     writeFileSync(join(real, "AGENTS.md"), "# global\n");

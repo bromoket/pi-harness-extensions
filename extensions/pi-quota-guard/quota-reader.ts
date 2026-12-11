@@ -1,7 +1,7 @@
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { createHash, randomUUID } from "node:crypto";
-import { execFile } from "node:child_process";
+import { execFile, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { lstat, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { quotaStateRoot } from "./state.ts";
@@ -62,11 +62,31 @@ async function stateWrite(path: string, state: ReaderState): Promise<void> {
 function alive(pid: number): boolean {
     try { process.kill(pid, 0); return true; } catch (error) { return (error as NodeJS.ErrnoException).code !== "ESRCH"; }
 }
-/** Linux process start time (clock ticks since boot); distinguishes a reused PID from the original owner. */
-function processStart(pid: number): string | undefined {
+let ownStart: { value: string | undefined } | undefined;
+/**
+ * A process's start time, which distinguishes a reused PID from the original lock owner. Linux reads
+ * /proc (clock ticks since boot); macOS and the BSDs ask `ps`; Windows asks PowerShell for StartTime.
+ * Owner and checker use the same source, so the strings compare. Undefined when it cannot be read.
+ */
+export function processStart(pid: number): string | undefined {
+    if (pid === process.pid && ownStart) return ownStart.value;
+    const value = readProcessStart(pid);
+    if (pid === process.pid) ownStart = { value };
+    return value;
+}
+function readProcessStart(pid: number): string | undefined {
+    if (!Number.isSafeInteger(pid) || pid <= 0) return undefined;
     try {
-        const stat = readFileSync(`/proc/${pid}/stat`, "utf8");
-        return stat.slice(stat.lastIndexOf(")") + 2).split(" ")[19];
+        if (process.platform === "linux") {
+            const stat = readFileSync(`/proc/${pid}/stat`, "utf8");
+            return stat.slice(stat.lastIndexOf(")") + 2).split(" ")[19];
+        }
+        const run = process.platform === "win32"
+            ? spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command",
+                `(Get-Process -Id ${pid} -ErrorAction Stop).StartTime.ToUniversalTime().Ticks`], { encoding: "utf8", timeout: 10_000, windowsHide: true })
+            : spawnSync("ps", ["-o", "lstart=", "-p", String(pid)], { encoding: "utf8", timeout: 5_000, env: { ...process.env, LC_ALL: "C" } });
+        const text = run.status === 0 ? run.stdout.trim().replace(/\s+/g, " ") : "";
+        return text || undefined;
     } catch { return undefined; }
 }
 function ownerGone(owner: LockOwner | undefined): boolean {

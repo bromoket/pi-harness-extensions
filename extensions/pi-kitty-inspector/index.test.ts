@@ -10,6 +10,9 @@ import { INSPECTOR_REGISTER_EVENT } from "./types.ts";
 import type { InspectorContext, InspectorLaunch, InspectorRegistrationRequest } from "./types.ts";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
+// kitty has no native Windows build; the inspector is for Linux and macOS.
+const NO_KITTY = process.platform === "win32";
+
 /**
  * The stub is a real executable on PATH, so every test exercises the same
  * spawn path production uses: argv goes through the kernel unchanged, and a
@@ -145,7 +148,7 @@ function plugin(deps: Parameters<typeof createKittyInspectorPlugin>[0] = {}) {
     return createKittyInspectorPlugin(deps);
 }
 
-describe("findKittenExecutable", () => {
+describe.skipIf(NO_KITTY)("findKittenExecutable", () => {
     test("finds kitten on PATH", () => {
         expect(findKittenExecutable(env())).toBe(join(binDir, "kitten"));
     });
@@ -169,7 +172,7 @@ describe("findKittenExecutable", () => {
     });
 });
 
-describe("available", () => {
+describe.skipIf(NO_KITTY)("available", () => {
     const instantiate = () => plugin();
 
     test("requires KITTY_WINDOW_ID", async () => {
@@ -195,7 +198,7 @@ describe("available", () => {
     });
 });
 
-describe("open", () => {
+describe.skipIf(NO_KITTY)("open", () => {
     test("passes the exact argv through kitty launch without shell interpolation", async () => {
         const ctx = context({ env: env() });
         const tricky = launch({
@@ -317,7 +320,7 @@ describe("open", () => {
     });
 });
 
-describe("status and close", () => {
+describe.skipIf(NO_KITTY)("status and close", () => {
     async function openThen(lsWindows: Parameters<typeof lsFile>[0], omitUserVars = false) {
         const ctx = context({ env: env() });
         await plugin().open(ctx, launch(), {});

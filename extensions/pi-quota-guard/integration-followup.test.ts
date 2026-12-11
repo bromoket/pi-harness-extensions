@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import createQuotaGuard from "./index.ts";
@@ -9,7 +9,8 @@ import type { s_provider_id, s_quota } from "./providers.ts";
 const NOW = Date.parse("2026-11-04T12:00:00Z");
 const roots: string[] = [], cleanup: Function[] = [];
 afterEach(async () => { for (const fn of cleanup.splice(0)) await fn(); for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true }); });
-function temporary() { const root = mkdtempSync(join(tmpdir(), "quota-followup-B-")); roots.push(root); return root; }
+// Canonical root: macOS temp dirs live under /var, a symlink to /private/var, and state paths are canonical.
+function temporary() { const root = realpathSync(mkdtempSync(join(tmpdir(), "quota-followup-B-"))); roots.push(root); return root; }
 function harness(root = temporary()) {
     let clock = NOW;
     const handlers: Record<string, Function> = {}, commands: Record<string, any> = {}, requests: string[][] = [];
