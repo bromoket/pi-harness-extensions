@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- pi-extension-updates: a Pi release card with the changelog highlights between the installed and the
+  latest version (breaking changes, new features and additions, counts of changes and fixes).
+
 ## [0.1.0] - 2026-12-11
 
 First public release of eleven extensions from a daily-driven Pi configuration: pi-quota-guard,

@@ -94,6 +94,11 @@ upstream commits you don't have yet. It scrolls away like any message and never 
 Results are cached for 20 minutes in `~/.cache/pi-harness/`; `/extension-updates` runs a fresh check.
 `upstreams.json` maps forks to their originals.
 
+When a newer Pi release exists, a second card shows **what changed**, not just the version number: the
+changelog sections between your version and the latest, with breaking changes first, then new features and
+additions, then how many changes and fixes (ctrl+o lists every addition and change). The version comes from
+the same endpoint as Pi's own notice; the changelog from the published npm package on jsDelivr.
+
 ## 🛡️ pi-process-safety
 
 Agents love `pkill node`. This extension inspects shell tool calls and blocks process termination that

@@ -8,18 +8,22 @@
  * (not print mode or subagent children). A cached result under 20 minutes old is posted at once; otherwise a
  * fresh check runs in the background and posts when done. Expanding tool output (ctrl+o) lists up to ten
  * subjects per package. `/extension-updates` runs a fresh check and posts a new card.
+ *
+ * When a newer Pi release exists, a second card lists its changelog highlights (pi-release.ts): Pi's own notice
+ * only names the version and links the changelog.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { getAgentDir, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { getAgentDir, VERSION, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { stripVTControlCharacters } from "node:util";
 import { truncateToWidth } from "@earendil-works/pi-tui";
 import { expandKey, renderCard as card } from "../pi-harness-logging/card.ts";
 import { createHarnessLogger } from "../pi-harness-logging/logger.ts";
 import { checkUpdates, type CheckOptions, type UpdateResult, type UpstreamMap } from "./check.ts";
 import { reportLines, type Tone } from "./report.ts";
+import { checkPiRelease, compareVersions, releaseLines, type PiRelease } from "./pi-release.ts";
 
 const CACHE_DIR = join(homedir(), ".cache/pi-harness");
 const CACHE = join(CACHE_DIR, "extension-updates.json");
@@ -27,8 +31,10 @@ const MIRRORS = join(CACHE_DIR, "upstream-mirrors");
 const FRESH_MS = 20 * 60 * 1000;
 const PROFILE_SWITCH = join(homedir(), ".bun/install/global/node_modules/pi-profile-switch");
 export const ENTRY = "extension-report";
+export const PI_ENTRY = "pi-release-report";
 
-type Cache = { checkedAt: number; agentDir: string; results: UpdateResult[] };
+type Cache = { checkedAt: number; agentDir: string; results: UpdateResult[]; pi?: PiRelease };
+export type PiReleaseEntry = { checkedAt: number; release: PiRelease };
 export type ReportEntry = { checkedAt: number; results: UpdateResult[]; trigger: "startup" | "command" };
 /** The theme colors the card uses; Pi's Theme (fg over every ThemeColor) satisfies it. */
 type Theme = { fg: (tone: Exclude<Tone, "text">, text: string) => string };
@@ -52,9 +58,15 @@ function cached(agentDir: string): Cache | undefined {
     return cache && cache.agentDir === agentDir && Array.isArray(cache.results) ? cache : undefined;
 }
 
-async function fresh(agentDir: string): Promise<Cache> {
-    const results = await checkUpdates(options(agentDir));
-    const cache: Cache = { checkedAt: Date.now(), agentDir, results };
+async function fresh(agentDir: string, log?: (level: "warn", event: string, fields: Record<string, unknown>) => void): Promise<Cache> {
+    const [results, pi] = await Promise.all([
+        checkUpdates(options(agentDir)),
+        checkPiRelease(VERSION).catch((error: unknown) => {
+            log?.("warn", "pi-release.failed", { error });
+            return undefined;
+        }),
+    ]);
+    const cache: Cache = { checkedAt: Date.now(), agentDir, results, ...(pi ? { pi } : {}) };
     mkdirSync(CACHE_DIR, { recursive: true });
     writeFileSync(CACHE, JSON.stringify(cache, null, 2));
     return cache;
@@ -82,10 +94,42 @@ export function renderCard(data: ReportEntry, width: number, theme: Theme, expan
     }, width, theme);
 }
 
+/** A newer release than the one running, from a cached check (the installed version may have moved since). */
+export function pendingRelease(release: PiRelease | undefined, running = VERSION): PiRelease | undefined {
+    if (!release || compareVersions(release.latest, running) <= 0) return undefined;
+    return release.installed === running ? release : { ...release, installed: running, sections: release.sections.filter((s) => compareVersions(s.version, running) > 0) };
+}
+
+/** The Pi release card: title "Pi 1.9.2 available", meta "installed 1.9.1 · pi update", changelog highlights. */
+export function renderReleaseCard(data: PiReleaseEntry, width: number, theme: Theme, expanded: boolean, key = "ctrl+o"): string[] {
+    const style = (tone: Tone, text: string) => (tone === "text" ? text : theme.fg(tone, text));
+    const inner = Math.max(10, width - 4);
+    const body = releaseLines(data.release, style, expanded);
+    return card({
+        tone: "warning",
+        glyph: "↑",
+        title: `Pi ${data.release.latest} available`,
+        meta: `installed ${data.release.installed} · pi update`,
+        hint: expanded ? undefined : `${key} all changes`,
+        body: expanded ? body : body.map((line) => truncateToWidth(line, inner)),
+    }, width, theme);
+}
+
 export default function extensionUpdates(pi: ExtensionAPI): void {
     const log = createHarnessLogger("extension-updates", { agentDir: getAgentDir(), env: process.env });
-    const post = (cache: Cache, trigger: ReportEntry["trigger"]) =>
+    const post = (cache: Cache, trigger: ReportEntry["trigger"]) => {
         pi.appendEntry?.(ENTRY, { checkedAt: cache.checkedAt, results: cache.results, trigger } satisfies ReportEntry);
+        const release = pendingRelease(cache.pi);
+        if (release) pi.appendEntry?.(PI_ENTRY, { checkedAt: cache.checkedAt, release } satisfies PiReleaseEntry);
+    };
+
+    pi.registerEntryRenderer?.(PI_ENTRY, (entry, state, theme) => {
+        const data = entry.data as PiReleaseEntry | undefined;
+        return {
+            render: (width: number) => (data?.release?.latest ? renderReleaseCard(data, width, theme, Boolean(state?.expanded), expandKey(state)) : []),
+            invalidate() {},
+        };
+    });
 
     pi.registerEntryRenderer?.(ENTRY, (entry, state, theme) => {
         const data = entry.data as ReportEntry | undefined;
@@ -104,7 +148,7 @@ export default function extensionUpdates(pi: ExtensionAPI): void {
             return;
         }
         const started = Date.now();
-        void fresh(agentDir)
+        void fresh(agentDir, log)
             .then((cache) => {
                 log("info", "updates.checked", { packages: cache.results.length, behind: cache.results.filter((r) => r.behind > 0).map((r) => `${r.name}+${r.behind}`), failed: cache.results.filter((r) => r.error).map((r) => r.name), ms: Date.now() - started });
                 post(cache, "startup");
@@ -119,7 +163,7 @@ export default function extensionUpdates(pi: ExtensionAPI): void {
         description: "Installed extensions vs their original upstream: checkout, our commits, new upstream commits (fresh check)",
         handler: async (_args, ctx) => {
             ctx.ui.notify("Checking upstream repositories...", "info");
-            post(await fresh(getAgentDir()), "command");
+            post(await fresh(getAgentDir(), log), "command");
         },
     });
 }
