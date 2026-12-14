@@ -1,11 +1,12 @@
 import { expect, test } from "bun:test";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import createProjectMcpExtension, { loadProjectMcpServers } from "./index";
 
 async function fixture(servers: unknown) {
-    const root = await mkdtemp(join(tmpdir(), "pi-project-mcp-"));
+    // macOS may report TMPDIR under /var, which is itself a symlink.
+    const root = await mkdtemp(join(await realpath(tmpdir()), "pi-project-mcp-"));
     const agentDir = join(root, "cloud");
     const overlay = join(root, "cloud-web");
     await mkdir(agentDir, { recursive: true });
