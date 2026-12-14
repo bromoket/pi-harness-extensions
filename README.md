@@ -52,6 +52,11 @@ you want (plus `pi-harness-logging`) into `~/.pi/agent/extensions/`.
 Requirements: Pi 1.9 or newer and Bun (Pi's own runtime). Sidebar panels need
 [pi-atelier](https://github.com/michaelmjhhhh/pi-atelier); everything else works without it.
 
+Two project adapters are also included as source, **not enabled by `pi install`**:
+[`pi-project-surface`](extensions/pi-project-surface) for configured project surfaces, and
+[`pi-project-mcp`](extensions/pi-project-mcp) for legacy profile overlays. Use them only when configuring
+those integrations explicitly; Pi's native MCP setup is preferred for new installations.
+
 ---
 
 ## 📊 pi-quota-guard

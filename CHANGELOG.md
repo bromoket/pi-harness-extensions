@@ -5,6 +5,7 @@
 ### Added
 - pi-extension-updates: a Pi release card with the changelog highlights between the installed and the
   latest version (breaking changes, new features and additions, counts of changes and fixes).
+- Publish the project-surface and legacy project-MCP adapters and test them in CI. Neither is loaded by default.
 
 ## [0.1.0] - 2026-12-11
 
