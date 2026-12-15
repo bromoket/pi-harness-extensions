@@ -53,7 +53,10 @@ test("seed each session once, keep an existing grant, and honour a revoke for th
 // Host packages linked by link-host: extensions/node_modules in pi-harness-config, the root one in the public export.
 const hostModules = [join(import.meta.dir, "../node_modules"), join(import.meta.dir, "../../node_modules")]
     .find(path => existsSync(join(path, "@earendil-works/pi-tui"))) ?? join(import.meta.dir, "../node_modules");
-const installed = join(process.env.PI_CODING_AGENT_DIR ?? join(homedir(), ".pi/agent"), "npm/node_modules/pi-chrome");
+// Git install (current) first, then the npm install an older setup used.
+const agentDir = process.env.PI_CODING_AGENT_DIR ?? join(homedir(), ".pi/agent");
+const installed = [join(agentDir, "git/github.com/tianrendong/pi-chrome"), join(agentDir, "npm/node_modules/pi-chrome")]
+    .find(dir => existsSync(join(dir, "extensions/chrome-profile-bridge/index.ts"))) ?? join(agentDir, "npm/node_modules/pi-chrome");
 test.skipIf(!existsSync(join(installed, "extensions/chrome-profile-bridge/index.ts")))(
     "the installed pi-chrome activates its tools from the seeded grant (contract; isolated bridge port, no browser)", async () => {
     const root = mkdtempSync(join(tmpdir(), "pi-chrome-contract-")); roots.push(root);

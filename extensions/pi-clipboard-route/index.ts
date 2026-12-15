@@ -3,6 +3,7 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { createHarnessLogger } from "../pi-harness-logging/logger.ts";
 import { isKeyRelease, matchesKey } from "@earendil-works/pi-tui";
 import { spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -18,7 +19,10 @@ export function clipboardHasImage(): boolean {
         }
         // Native pi-image-tools dependency: reads formats only, never transfers bytes or redeems anything.
         const root = process.env.PI_CODING_AGENT_DIR ?? join(homedir(), ".pi/agent");
-        const require = createRequire(join(root, "npm/node_modules/pi-image-tools/index.ts"));
+        // The git install (current) first, then the npm install an older setup used.
+        const imageTools = [join(root, "git/github.com/bromoket/pi-image-tools"), join(root, "npm/node_modules/pi-image-tools")]
+            .find(dir => existsSync(join(dir, "index.ts"))) ?? join(root, "npm/node_modules/pi-image-tools");
+        const require = createRequire(join(imageTools, "index.ts"));
         return require("@mariozechner/clipboard").hasImage() === true;
     } catch { return false; }
 }
