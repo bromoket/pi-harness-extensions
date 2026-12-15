@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
 import { cpSync, existsSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { chromeAutoAuthorizeEnabled, installChromePolicy, noteChromeShutdown, PI_CHROME_AUTH_KEY, seedChromeAuthorization } from "./index.ts";
 
@@ -60,7 +60,8 @@ const installed = [join(agentDir, "git/github.com/tianrendong/pi-chrome"), join(
 test.skipIf(!existsSync(join(installed, "extensions/chrome-profile-bridge/index.ts")))(
     "the installed pi-chrome activates its tools from the seeded grant (contract; isolated bridge port, no browser)", async () => {
     const root = mkdtempSync(join(tmpdir(), "pi-chrome-contract-")); roots.push(root);
-    cpSync(installed, join(root, "package"), { recursive: true });
+    // A git checkout carries .git and its own node_modules; the host modules replace the latter.
+    cpSync(installed, join(root, "package"), { recursive: true, filter: (src) => ![".git", "node_modules"].includes(relative(installed, src).split(sep)[0] ?? "") });
     symlinkSync(hostModules, join(root, "package/node_modules"));
     const entry = pathToFileURL(join(root, "package/extensions/chrome-profile-bridge/index.ts")).href;
     const globals = globalThis as Record<string, unknown>;

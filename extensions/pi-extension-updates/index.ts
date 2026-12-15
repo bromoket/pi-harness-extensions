@@ -50,7 +50,10 @@ function readJson<T>(file: string): T | undefined {
 function options(agentDir: string): CheckOptions {
     const settings = readJson<{ packages?: CheckOptions["packages"] }>(join(agentDir, "settings.json")) ?? {};
     const upstreams = readJson<UpstreamMap>(join(dirname(fileURLToPath(import.meta.url)), "upstreams.json")) ?? {};
-    return { agentDir, packages: settings.packages ?? [], extraNpmDirs: existsSync(PROFILE_SWITCH) ? [PROFILE_SWITCH] : [], upstreams, mirrorRoot: MIRRORS };
+    return {
+        agentDir, packages: settings.packages ?? [], extraNpmDirs: existsSync(PROFILE_SWITCH) ? [PROFILE_SWITCH] : [],
+        globalManifest: join(homedir(), ".bun/install/global/package.json"), upstreams, mirrorRoot: MIRRORS,
+    };
 }
 
 function cached(agentDir: string): Cache | undefined {

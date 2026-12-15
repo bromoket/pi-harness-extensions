@@ -6,7 +6,8 @@ import { displayName, reportLines, type Tone } from "./report.ts";
 const commit = (sha: string, subject: string) => ({ sha, date: "2026-12-11", subject });
 const results: UpdateResult[] = [
     { name: "bromoket/pi-atelier", repo: "michaelmjhhhh/pi-atelier", branch: "main", kind: "fork", installed: commit("5dfc8c0", "merge"), ours: 8,
-      behind: 0, commits: [], upstreamHead: commit("6ebcd02", "up") },
+      behind: 0, commits: [], upstreamHead: commit("6ebcd02", "up"),
+      source: { repo: "bromoket/pi-atelier", sha: "5dfc8c0", commits: [commit("aaaaaaa", "fix: one of ours"), commit("bbbbbbb", "fix: another")] } },
     { name: "nicobailon/pi-subagents", repo: "nicobailon/pi-subagents", branch: "main", kind: "git", installed: commit("06f61ab", "x"),
       behind: 5, commits: [commit("bdce6e9", "fix(render): one"), commit("163e69f", "fix(widget): two"), commit("aed2530", "fix(resume): three"), commit("1111111", "four")],
       upstreamHead: commit("bdce6e9", "fix(render): one") },
@@ -29,14 +30,20 @@ describe("extension report", () => {
         ]);
         expect(lines[6]).toBe("     ... 2 more (/extension-updates)");
         expect(lines[7]).toMatch(/^ = pi-atelier .*fork 5dfc8c0 \+8 ours .*michaelmjhhhh\/pi-atelier@main .*6ebcd02 2026-12-11 current$/);
-        expect(lines).toHaveLength(8);
+        // Both sides of a fork: the upstream row above, our repository and commit below it.
+        expect(lines[8]).toBe("     ↳ fork bromoket/pi-atelier@5dfc8c0 · +8 ours");
+        expect(lines).toHaveLength(9);
     });
 
     test("all current reads as such, and the subject count is configurable", () => {
         const current = results.filter((r) => !r.error).map((r) => ({ ...r, behind: 0, commits: [] }));
         expect(reportLines(current, 200, plain)[0]).toBe("Extensions · 2 packages · all at upstream head");
         const ten = reportLines(results, 200, plain, { subjects: 10 });
-        expect(ten.filter((l) => l.startsWith("     ") && !l.includes("more"))).toHaveLength(4);
+        // Expanded: four upstream subjects, the fork line and our two commits under it.
+        expect(ten.filter((l) => l.startsWith("     ") && !l.includes("more"))).toHaveLength(7);
+        expect(ten).toContain("         aaaaaaa 2026-12-11  fix: one of ours");
+        const single = [{ ...results[0], ours: 1, source: { repo: "bromoket/pi-atelier", sha: "5dfc8c0", commits: [commit("aaaaaaa", "fix: one of ours")] } }];
+        expect(reportLines(single, 200, plain)[2]).toBe("     ↳ fork bromoket/pi-atelier@5dfc8c0 · +1 ours: fix: one of ours");
         expect(ten.some((l) => l.includes("more"))).toBe(true);
     });
 

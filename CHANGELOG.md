@@ -7,8 +7,12 @@
   (lmilojevicc/pi-zentui, nicobailon/pi-subagents, jszaday/pi-bg) instead of being listed as plain git installs.
 - pi-clipboard-route and the pi-chrome-policy contract test find pi-image-tools and pi-chrome in their git installs
   first, falling back to the npm install path.
+- The pi-chrome-policy contract test copies a git checkout without its `.git` and `node_modules`.
 
 ### Added
+- pi-extension-updates: fork and build rows show both sides: the upstream they are measured against, and a
+  `↳ fork owner/repo@commit · +N ours` line for our repository (our commits listed in the expanded card).
+  A Bun global installed from git (`github:owner/repo#sha`, e.g. pi-profile-switch) is measured from that commit.
 - pi-extension-updates: a Pi release card with the changelog highlights between the installed and the
   latest version (breaking changes, new features and additions, counts of changes and fixes).
 - Publish the project-surface and legacy project-MCP adapters and test them in CI. Neither is loaded by default.

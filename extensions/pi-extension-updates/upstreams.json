@@ -23,5 +23,8 @@
   },
   "bromoket/pi-bg": {
     "upstream": "jszaday/pi-bg"
+  },
+  "bromoket/pi-profile-switch": {
+    "upstream": "VincentFF/pi-profile-switch"
   }
 }

@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { checkUpdates, describeInstalled, formatNotice, isReleaseSubject, type UpdateResult } from "./check.ts";
+import { checkUpdates, describeInstalled, formatNotice, gitGlobalSpec, isReleaseSubject, type UpdateResult } from "./check.ts";
 
 // Synthetic: local repositories stand in for GitHub; `urlFor` maps owner/repo to their paths.
 const root = mkdtempSync(join(tmpdir(), "ext-updates-"));
@@ -83,6 +83,10 @@ describe("extension update check", () => {
         expect(describeInstalled(r["me/b"])).toMatch(/^fork [0-9a-f]{7} \+1 ours$/);
         expect(r["owner/a"]).toMatchObject({ kind: "git", installed: { subject: "a1" }, upstreamHead: { subject: "a3: newest" } });
         expect(r["me/b"].commits[0].subject).toBe("b2: upstream only");
+        // Our side of the fork: our repository, the installed commit and our own commits.
+        expect(r["me/b"].source).toMatchObject({ repo: "me/b", sha: r["me/b"].installed?.sha, commits: [{ subject: "ours: local fix" }] });
+        expect(r["me/c-build"].source).toMatchObject({ repo: "me/c-build", commits: [] });
+        expect(r["owner/a"].source).toBeUndefined();
         // A built package is measured from the upstream commit it was built from.
         expect(r["me/c-build"]).toMatchObject({ repo: "owner/c", kind: "build", behind: 1, base: c1, baseInfo: { subject: "c1" } });
         // An npm package is measured from its version tag.
@@ -118,6 +122,34 @@ describe("extension update check", () => {
         // "after 2.1.0 release?" only mentions the version; the base is the commit that releases it.
         expect(r.f).toMatchObject({ repo: "owner/f", behind: 2 });
         expect(r.f.commits.map((c) => c.subject)).toEqual(["feat: newest", "fix: after 2.1.0 release? no, 2.1.0x is another version"]);
+    });
+
+    test("a git-installed Bun global is measured from its manifest commit, as a fork of its upstream", async () => {
+        const g = repo("owner/g");
+        commit(g, "g1");
+        commit(g, "g2: upstream only");
+        const mine = join(root, "remote/me/g");
+        git(root, "clone", "-q", g, mine);
+        git(mine, "reset", "-q", "--hard", "HEAD~1");
+        const merge = commit(mine, "feat: our open PR");
+        const dir = join(root, "global/node_modules/g");
+        mkdirSync(dir, { recursive: true });
+        writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "g", version: "0.1.0", repository: "github:owner/g" }));
+        const manifest = join(root, "global/package.json");
+        writeFileSync(manifest, JSON.stringify({ dependencies: { g: `github:me/g#${merge}` } }));
+        const opts = { ...options(), packages: [], extraNpmDirs: [dir], globalManifest: manifest, upstreams: { "me/g": { upstream: "owner/g" } } };
+        const [r] = await checkUpdates(opts);
+        expect(r).toMatchObject({ name: "me/g", repo: "owner/g", kind: "fork", behind: 1, ours: 1, installed: { subject: "feat: our open PR" } });
+        expect(r?.source).toMatchObject({ repo: "me/g", commits: [{ subject: "feat: our open PR" }] });
+        expect(r?.error).toBeUndefined();
+    });
+
+    test("git global specs: github:, git+https and plain https forms; registry versions are not git", () => {
+        const sha = "0123456789abcdef0123456789abcdef01234567";
+        expect(gitGlobalSpec(`github:me/pps#${sha}`)).toEqual({ repo: "me/pps", sha });
+        expect(gitGlobalSpec(`git+https://github.com/me/pps.git#${sha}`)).toEqual({ repo: "me/pps", sha });
+        expect(gitGlobalSpec("0.16.1")).toBeUndefined();
+        expect(gitGlobalSpec(undefined)).toBeUndefined();
     });
 
     test("an unreachable upstream is reported, not thrown, and others still resolve", async () => {
