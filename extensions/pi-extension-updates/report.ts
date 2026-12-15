@@ -1,7 +1,9 @@
 /**
  * The extension report: one row per installed package with what is installed (checkout, fork commits on top,
  * build or npm version), the original upstream head it is measured against, and whether upstream has commits
- * we do not run, followed by their newest subjects. Pure text so it renders in a widget and tests without a TUI.
+ * we do not run, followed by their newest subjects. A fork or build adds a line naming our side (our repository
+ * and the commit installed); with room for more subjects it also lists our own commits on the fork. Pure text,
+ * so it renders in a widget and tests without a TUI.
  */
 import { describeInstalled, type UpdateResult } from "./check.ts";
 
@@ -61,6 +63,13 @@ export function reportLines(results: UpdateResult[], width: number, style: Style
             + `${style("dim", pad(`${r.repo}@${r.branch ?? "?"}`, upstreamWidth))} ${style("dim", pad(head, 18))} ${status}`,
             width,
         ));
+        if (r.source && !r.error) {
+            const what = r.kind === "build" ? "build" : "fork";
+            const ours = r.kind === "build" ? "" : r.ours ? ` · +${r.ours} ours` : " · no own commits";
+            const only = r.source.commits.length === 1 && subjects < 10 ? `: ${r.source.commits[0]?.subject ?? ""}` : "";
+            lines.push(fit(`     ${style("muted", `↳ ${what}`)} ${style("text", `${r.source.repo}@${r.source.sha.slice(0, 7)}`)}${style("dim", `${ours}${only}`)}`, width));
+            if (subjects >= 10) for (const c of r.source.commits) lines.push(fit(style("dim", `         ${c.sha.slice(0, 7)} ${c.date}  ${c.subject}`), width));
+        }
         for (const c of r.commits.slice(0, subjects)) lines.push(fit(style("dim", `     ${c.sha.slice(0, 7)} ${c.date}  ${c.subject}`), width));
         if (r.commits.length > subjects || r.behind > Math.min(subjects, r.commits.length)) {
             const more = r.behind - Math.min(subjects, r.commits.length);

@@ -7,7 +7,10 @@
  *     a fork imported without shared history names its upstream commit as `base`;
  *   - a built package (`.pi-harness-source.json` at its root): the upstream commit it was built from;
  *   - an npm package: its `gitHead`, else its version tag (`v<version>`, `<version>`), else the newest
- *     upstream commit whose subject releases that version ("Release 1.2.3", "chore(main): release 1.2.3").
+ *     upstream commit whose subject releases that version ("Release 1.2.3", "chore(main): release 1.2.3");
+ *   - a Bun global installed from git (`github:owner/repo#sha` in the global manifest): that commit, as a fork
+ *     of its mapped upstream when it has one.
+ * Forks and builds also report our side: the repository and commit installed, and (forks) our own commits.
  * Upstreams are fetched into blob-less bare mirrors (commits and trees only), reused across runs, so a
  * check is a few small incremental fetches plus local `git rev-list`, with no GitHub API.
  */
@@ -24,6 +27,8 @@ export interface CheckOptions {
     packages: PackageEntry[];
     /** Extra npm-style package directories outside the agent dir (e.g. bun-global pi-profile-switch). */
     extraNpmDirs?: string[];
+    /** The Bun global manifest (`~/.bun/install/global/package.json`): names a git-installed global's commit. */
+    globalManifest?: string;
     upstreams?: UpstreamMap;
     mirrorRoot: string;
     urlFor?: (repo: string) => string;
@@ -47,8 +52,10 @@ export interface UpdateResult {
     /** Upstream commit the installed code corresponds to. */
     base?: string;
     baseInfo?: CommitInfo;
-    /** Our own commits on top of upstream (forks only). */
+    /** Our own commits on top of upstream (forks only; merges not counted). */
     ours?: number;
+    /** Our side of a fork or build: the repository installed from, its commit, and (forks) our newest commits. */
+    source?: { repo: string; sha: string; commits: CommitInfo[] };
     behind: number;
     /** Newest first, at most `keep`. */
     commits: CommitInfo[];
@@ -59,6 +66,8 @@ export interface UpdateResult {
 type Base =
     | { kind: "commit"; sha: string }
     | { kind: "merge-base"; dir: string }
+    /** A fork commit with no local checkout (a git-installed Bun global), fetched from its repository. */
+    | { kind: "merge-base-remote"; repo: string; sha: string }
     | { kind: "release"; version: string };
 interface Tracked {
     name: string;
@@ -94,9 +103,22 @@ function repoFromPackageJson(pkg: Record<string, unknown>): string | undefined {
     return url?.match(/(?:github\.com[/:]|^github:)([^/]+\/[^/.#]+)/)?.[1];
 }
 
-function npmTracked(dir: string, upstreams: UpstreamMap): Tracked | undefined {
+/** `github:owner/repo#sha` (or a git URL with #sha) from the Bun global manifest. */
+export function gitGlobalSpec(spec: string | undefined): { repo: string; sha: string } | undefined {
+    const m = spec?.match(/^(?:github:|git\+https:\/\/github\.com\/|https:\/\/github\.com\/)([^/#]+\/[^/#.]+)(?:\.git)?#([0-9a-f]{7,40})$/);
+    return m ? { repo: m[1] ?? "", sha: m[2] ?? "" } : undefined;
+}
+
+function npmTracked(dir: string, upstreams: UpstreamMap, globalDeps: Record<string, string> = {}): Tracked | undefined {
     const pkg = readJson(join(dir, "package.json"));
     if (!pkg) return undefined;
+    const git = gitGlobalSpec(globalDeps[String(pkg.name)]);
+    if (git) {
+        const o = upstreams[git.repo] ?? {};
+        return o.upstream
+            ? { name: git.repo, repo: o.upstream, branch: o.branch, kind: "fork", base: { kind: "merge-base-remote", repo: git.repo, sha: git.sha } }
+            : { name: git.repo, repo: git.repo, branch: o.branch, kind: "git", base: { kind: "commit", sha: git.sha } };
+    }
     const repo = repoFromPackageJson(pkg);
     if (!repo) return undefined;
     const override = upstreams[repo] ?? {};
@@ -133,8 +155,9 @@ async function resolveTracked(opts: CheckOptions, git: GitRunner): Promise<Track
             if (t) tracked.push(t);
         }
     }
+    const globalDeps = (opts.globalManifest ? readJson(opts.globalManifest)?.dependencies : undefined) as Record<string, string> | undefined;
     for (const dir of opts.extraNpmDirs ?? []) {
-        const t = npmTracked(dir, upstreams);
+        const t = npmTracked(dir, upstreams, globalDeps);
         if (t) tracked.push(t);
     }
     return tracked;
@@ -154,7 +177,8 @@ function parseCommit(line: string): CommitInfo {
 }
 
 async function checkOne(t: Tracked, opts: CheckOptions, git: GitRunner): Promise<UpdateResult> {
-    const url = (opts.urlFor ?? ((r: string) => `https://github.com/${r}.git`))(t.repo);
+    const urlFor = opts.urlFor ?? ((r: string) => `https://github.com/${r}.git`);
+    const url = urlFor(t.repo);
     const result: UpdateResult = { name: t.name, repo: t.repo, branch: t.branch, kind: t.kind, behind: 0, commits: [] };
     const format = "--format=%h%x09%cs%x09%s";
     try {
@@ -184,16 +208,26 @@ async function checkOne(t: Tracked, opts: CheckOptions, git: GitRunner): Promise
             if (!base) throw new Error(`no tag or release commit for ${version} upstream`);
         } else {
             const ref = `refs/installed/${t.name.replace(/[^\w.-]/g, "_")}`;
-            await git(["-C", mirror, "fetch", "--quiet", "--force", t.base.dir, `+HEAD:${ref}`]);
+            if (t.base.kind === "merge-base") await git(["-C", mirror, "fetch", "--quiet", "--force", t.base.dir, `+HEAD:${ref}`]);
+            else await git(["-C", mirror, "fetch", "--quiet", "--force", "--filter=blob:none", urlFor(t.base.repo), `+${t.base.sha}:${ref}`]);
             base = await git(["-C", mirror, "merge-base", ref, tracking]);
-            result.ours = Number(await git(["-C", mirror, "rev-list", "--count", `${tracking}..${ref}`]));
+            result.ours = Number(await git(["-C", mirror, "rev-list", "--count", "--no-merges", `${tracking}..${ref}`]));
+            const installed = parseCommit(await git(["-C", mirror, "log", "-1", format, ref]));
+            if (!t.dir) result.installed = installed;
+            const ours = await git(["-C", mirror, "log", "--no-merges", `-n${opts.keep ?? 10}`, format, `${tracking}..${ref}`]);
+            result.source = { repo: t.name, sha: installed.sha, commits: ours ? ours.split("\n").map(parseCommit) : [] };
         }
         if (t.unrelated && t.dir) {
             const roots = (await git(["-C", t.dir, "rev-list", "--max-parents=0", "HEAD"])).split("\n").filter(Boolean);
-            result.ours = Number(await git(["-C", t.dir, "rev-list", "--count", "HEAD", "--not", ...roots]));
+            result.ours = Number(await git(["-C", t.dir, "rev-list", "--count", "--no-merges", "HEAD", "--not", ...roots]));
+            const ours = await git(["-C", t.dir, "log", "--no-merges", `-n${opts.keep ?? 10}`, format, "HEAD", "--not", ...roots]);
+            result.source = { repo: t.name, sha: result.installed?.sha ?? "", commits: ours ? ours.split("\n").map(parseCommit) : [] };
         }
+        if (t.kind === "build") result.source = { repo: t.name, sha: result.installed?.sha ?? "", commits: [] };
         result.base = base;
         result.baseInfo = parseCommit(await git(["-C", mirror, "log", "-1", format, base]));
+        // A git-installed global pinned to upstream has no checkout: what is installed is the base commit.
+        result.installed ??= result.baseInfo;
         result.behind = Number(await git(["-C", mirror, "rev-list", "--count", `${base}..${tracking}`]));
         const log = await git(["-C", mirror, "log", `-n${opts.keep ?? 10}`, format, `${base}..${tracking}`]);
         result.commits = log ? log.split("\n").map(parseCommit) : [];
