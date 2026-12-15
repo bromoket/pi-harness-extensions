@@ -14,5 +14,14 @@
   },
   "dimk90/pi-context-view": {
     "branch": "master"
+  },
+  "bromoket/pi-subagents": {
+    "upstream": "nicobailon/pi-subagents"
+  },
+  "bromoket/pi-zentui": {
+    "upstream": "lmilojevicc/pi-zentui"
+  },
+  "bromoket/pi-bg": {
+    "upstream": "jszaday/pi-bg"
   }
 }
