@@ -5,6 +5,8 @@
 ### Fixed
 - pi-extension-updates: the pi-subagents, pi-zentui and pi-bg forks are now compared with their upstreams
   (lmilojevicc/pi-zentui, nicobailon/pi-subagents, jszaday/pi-bg) instead of being listed as plain git installs.
+- pi-clipboard-route and the pi-chrome-policy contract test find pi-image-tools and pi-chrome in their git installs
+  first, falling back to the npm install path.
 
 ### Added
 - pi-extension-updates: a Pi release card with the changelog highlights between the installed and the
