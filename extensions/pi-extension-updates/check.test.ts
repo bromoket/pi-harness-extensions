@@ -1,8 +1,12 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
+// Every test here drives real git processes against local repositories. Git for Windows starts a process in
+// about 200 ms, so a test that runs a few dozen of them passes bun's 5 s default there; 60 s still catches a hang.
+setDefaultTimeout(60_000);
 import { checkUpdates, describeInstalled, formatNotice, gitGlobalSpec, isReleaseSubject, type UpdateResult } from "./check.ts";
 
 // Synthetic: local repositories stand in for GitHub; `urlFor` maps owner/repo to their paths.
@@ -59,7 +63,7 @@ beforeAll(() => {
     const npm = join(agentDir, "npm/node_modules/d");
     mkdirSync(npm, { recursive: true });
     writeFileSync(join(npm, "package.json"), JSON.stringify({ name: "d", version: "1.0.0", repository: { url: "git+https://github.com/owner/d.git" } }));
-    // ~40 git processes: about 200 ms each on Windows (Git for Windows process start), well past bun's 5 s default.
+    // ~40 git processes; hooks take their own timeout (see setDefaultTimeout above).
 }, 60_000);
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
