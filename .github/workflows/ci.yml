@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [linux, macos, windows]
+        os: [linux, windows, macos]
     # On the Xeon (see .github/RUNNERS.md): Linux on the gha-public runner, Windows and macOS in a fresh VM per
     # job. Pull requests from forks run on GitHub's runners instead, so nobody else's code reaches the Xeon.
     runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON(format('["self-hosted","{0}","x64","xeon","public"]', matrix.os)) || (matrix.os == 'linux' && 'ubuntu-latest' || format('{0}-latest', matrix.os)) }}
@@ -38,6 +38,7 @@ jobs:
             echo "BUN_INSTALL_GLOBAL_DIR=$RUNNER_TEMP/bun-global"
             echo "BUN_INSTALL_BIN=$RUNNER_TEMP/bun-bin"
             echo "PI_RUNTIME_NODE_MODULES=$RUNNER_TEMP/bun-global/node_modules"
+            echo "PI_TEST_HOST_ROOT=$RUNNER_TEMP/bun-global/node_modules/@earendil-works/pi-coding-agent"
           } >> "$GITHUB_ENV"
           echo "$RUNNER_TEMP/bun-bin" >> "$GITHUB_PATH"
         timeout-minutes: 1

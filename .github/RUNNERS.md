@@ -1,12 +1,12 @@
 # Self-hosted CI on the Xeon (added 2026-12-17)
 
-`ci.yml` runs on the Xeon: linux, macos, windows. `release.yml` (publishing) stays on GitHub's runners, so release
+`ci.yml` runs on the Xeon: linux, windows, macos. `release.yml` (publishing) stays on GitHub's runners, so release
 credentials never reach the Xeon.
 
 **Labels**
 - linux: `[self-hosted, linux, x64, xeon, public]` (the shared, hardened `gha-public` account; one runner per repository)
-- macos: `[self-hosted, macos, x64, xeon, public]` (macOS Tahoe 26 on Intel, a fresh VM per job; Apple Silicon is GitHub-hosted only)
 - windows: `[self-hosted, windows, x64, xeon, public]` (Windows Server 2025, a fresh VM per job)
+- macos: `[self-hosted, macos, x64, xeon, public]` (macOS Tahoe 26 on Intel, a fresh VM per job; Apple Silicon is GitHub-hosted only)
 
 **Who runs where.** Pushes to `main` and pull requests from this repository's own branches run on the Xeon. A pull
 request from a fork runs on GitHub's runners (the `runs-on` expression), so nobody else's code reaches the Xeon.
@@ -22,4 +22,4 @@ Nothing (files, caches, credentials) carries over between jobs or repositories. 
 
 **Linux jobs** run as `gha-public`: no sudo, no Docker, internet only (LAN and tailnet blocked), 8 GB / 6 CPUs.
 The account is shared and persistent, so global installs go to `$RUNNER_TEMP` (the workflow sets
-`BUN_INSTALL_GLOBAL_DIR`, `BUN_INSTALL_BIN` and `PI_RUNTIME_NODE_MODULES`).
+`BUN_INSTALL_GLOBAL_DIR`, `BUN_INSTALL_BIN`, `PI_RUNTIME_NODE_MODULES` and `PI_TEST_HOST_ROOT`).
