@@ -59,7 +59,8 @@ beforeAll(() => {
     const npm = join(agentDir, "npm/node_modules/d");
     mkdirSync(npm, { recursive: true });
     writeFileSync(join(npm, "package.json"), JSON.stringify({ name: "d", version: "1.0.0", repository: { url: "git+https://github.com/owner/d.git" } }));
-});
+    // ~40 git processes: about 200 ms each on Windows (Git for Windows process start), well past bun's 5 s default.
+}, 60_000);
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 const options = () => ({
